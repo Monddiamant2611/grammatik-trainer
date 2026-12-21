@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useState } from 'react'
 import { areaById, isAreaId, type AreaId, type TrainingArea } from '../../domain/areas'
-import { isComplete, isCorrect, initialAnswer } from '../../engine/check'
+import { isComplete, isCorrect, initialAnswer, trainingFeedback } from '../../engine/check'
 import { preferredDifficulties } from '../../engine/difficulty'
 import { allTasks, tasksFor } from '../../engine/generate'
 import { mulberry32 } from '../../engine/random'
@@ -122,7 +122,7 @@ function TaskCard({
         {task.stimulus && <MarkedStimulus text={task.stimulus} target={task.target?.surface} />}
         <TaskInteraction task={task} answer={answer} locked={checked} tone="training" onChange={setAnswer} />
         {checked && answer && (
-          <FeedbackBanner correct={correct} text={correct ? task.feedbackCorrect : task.feedbackIncorrect} />
+          <FeedbackBanner correct={correct} text={trainingFeedback(task, answer, correct)} />
         )}
         <div className="exercise-actions">
           {!checked && (

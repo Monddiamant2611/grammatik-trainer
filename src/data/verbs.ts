@@ -45,7 +45,7 @@ export const gapSentences: readonly GapSentence[] = [
   { id: 'g03', before: 'Er', after: 'ein Buch.', infinitive: 'lesen', solution: 'liest', difficulty: 2 },
   { id: 'g04', before: 'Wir', after: 'die Hausaufgaben.', infinitive: 'machen', solution: 'machen', difficulty: 1 },
   { id: 'g05', before: 'Ihr', after: 'der Lehrerin.', infinitive: 'helfen', solution: 'helft', difficulty: 2 },
-  { id: 'g06', before: 'Sie', after: 'pünktlich.', infinitive: 'kommen', solution: 'kommen', difficulty: 2 },
+  { id: 'g06', before: 'Mia und Paul', after: 'pünktlich.', infinitive: 'kommen', solution: 'kommen', difficulty: 2 },
   { id: 'g07', before: 'Mia', after: 'einen Ball.', infinitive: 'werfen', solution: 'wirft', difficulty: 3 },
   { id: 'g08', before: 'Ben', after: 'seine Tasche.', infinitive: 'tragen', solution: 'trägt', difficulty: 3 },
   { id: 'g09', before: 'Du', after: 'einen Apfel.', infinitive: 'nehmen', solution: 'nimmst', difficulty: 2 },

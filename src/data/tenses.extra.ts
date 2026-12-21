@@ -1356,7 +1356,7 @@ export const recognitionSentencesExtra: readonly RecognitionSentence[] = [
   },
   {
     id: 'xr10',
-    sentence: 'Man hatte sie gewarnt.',
+    sentence: 'Man hatte die Kinder gewarnt.',
     tense: 'plusquam',
     difficulty: 3,
   },

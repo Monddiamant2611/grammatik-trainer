@@ -28,6 +28,26 @@ export function TaskInteraction({ task, answer, locked, tone, onChange }: BoardP
       />
     )
   }
+  if (interaction.kind === 'input') {
+    const value = answer?.kind === 'input' ? answer.value : ''
+    return (
+      <label className="answer-field">
+        <span className="sr-only">Antwort eingeben</span>
+        <input
+          className="answer-input"
+          type="text"
+          value={value}
+          placeholder={interaction.placeholder ?? 'Antwort eingeben'}
+          aria-label="Antwort eingeben"
+          autoComplete="off"
+          autoCapitalize="off"
+          spellCheck={false}
+          disabled={locked}
+          onChange={(event) => onChange({ kind: 'input', value: event.target.value })}
+        />
+      </label>
+    )
+  }
   if (interaction.kind === 'choose') {
     return (
       <ChoiceList

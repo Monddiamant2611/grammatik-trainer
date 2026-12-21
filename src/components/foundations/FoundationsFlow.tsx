@@ -125,6 +125,9 @@ function TryBlock({
   if (tryStep.kind === 'choice') {
     return <ChoiceTry tryStep={tryStep} seed={seed} revealed={revealed} onReveal={onReveal} />
   }
+  if (tryStep.kind === 'input') {
+    return <InputTry tryStep={tryStep} revealed={revealed} onReveal={onReveal} />
+  }
   if (tryStep.kind === 'compare') {
     return <CompareTry tryStep={tryStep} seed={seed} revealed={revealed} onReveal={onReveal} />
   }
@@ -135,6 +138,68 @@ function TryBlock({
     return <ClassifyTry tryStep={tryStep} seed={seed} revealed={revealed} onReveal={onReveal} />
   }
   return <OrderTry tryStep={tryStep} seed={seed} revealed={revealed} onReveal={onReveal} />
+}
+
+function normalizeTry(value: string): string {
+  return value.normalize('NFC').trim().replace(/\s+/g, ' ')
+}
+
+function InputTry({
+  tryStep,
+  revealed,
+  onReveal,
+}: {
+  tryStep: Extract<FoundationTry, { kind: 'input' }>
+  revealed: boolean
+  onReveal: (matched: boolean) => void
+}) {
+  const [value, setValue] = useState('')
+  const [attempts, setAttempts] = useState(0)
+  const [hint, setHint] = useState<string | null>(null)
+  const typed = normalizeTry(value)
+  const matched = tryStep.correctAnswers.some((answer) => normalizeTry(answer).toLocaleLowerCase('de') === typed.toLocaleLowerCase('de'))
+  return (
+    <div className="try-block">
+      <p className="prompt">{tryStep.prompt}</p>
+      <label className="answer-field">
+        <span className="sr-only">Antwort eingeben</span>
+        <input
+          className="answer-input"
+          type="text"
+          value={value}
+          placeholder="Antwort eingeben"
+          aria-label="Antwort eingeben"
+          autoComplete="off"
+          spellCheck={false}
+          disabled={revealed}
+          onChange={(event) => setValue(event.target.value)}
+        />
+      </label>
+      {hint && <p className="settle-note">{hint}</p>}
+      {revealed && <p className="settle-note">{tryStep.settle}</p>}
+      <button
+        type="button"
+        className="secondary-button"
+        disabled={typed.length === 0 || revealed}
+        onClick={() => {
+          if (matched) {
+            setHint(null)
+            onReveal(true)
+            return
+          }
+          if (attempts === 0) {
+            setAttempts(1)
+            setHint(tryStep.hint ?? 'Prüfe die Form noch einmal.')
+            return
+          }
+          setHint(null)
+          onReveal(false)
+        }}
+      >
+        Prüfen
+      </button>
+    </div>
+  )
 }
 
 function ChoiceTry({

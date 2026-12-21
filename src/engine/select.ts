@@ -24,6 +24,8 @@ export function buildRound(request: RoundRequest): Task[] {
   let lastType = ''
   let lastTypeCount = 0
   let lastArea = ''
+  let lastKey = ''
+  let lastKeyCount = 0
 
   while (picked.length < request.count && used.size < request.pool.length) {
     const needed = neededDifficulty(picked, targets)
@@ -50,8 +52,11 @@ export function buildRound(request: RoundRequest): Task[] {
       ? source.filter((item) => item.difficulty === needed)
       : source.filter((item) => request.preferred.has(item.difficulty))
     const bucket = leveled.length > 0 ? leveled : source
-    const index = Math.floor(request.rng() * bucket.length)
-    const next = bucket[index]
+    const keySafe = lastKeyCount >= 2 ? bucket.filter((item) => answerKey(item) !== lastKey) : bucket
+    const wider = lastKeyCount >= 2 ? source.filter((item) => answerKey(item) !== lastKey) : source
+    const poolForPick = keySafe.length > 0 ? keySafe : wider.length > 0 ? wider : bucket
+    const index = Math.floor(request.rng() * poolForPick.length)
+    const next = poolForPick[index]
     if (!next) break
     picked.push(next)
     used.add(next.id)
@@ -60,9 +65,33 @@ export function buildRound(request: RoundRequest): Task[] {
       lastType = next.type
       lastTypeCount = 1
     }
+    const key = answerKey(next)
+    if (key && key === lastKey) lastKeyCount += 1
+    else {
+      lastKey = key ?? ''
+      lastKeyCount = key ? 1 : 0
+    }
     lastArea = next.area
   }
   return picked
+}
+
+const CASE_KEYS: Record<string, string> = {
+  Nominativ: 'nom',
+  Genitiv: 'gen',
+  Dativ: 'dat',
+  Akkusativ: 'akk',
+  'Wer oder was?': 'nom',
+  'Wessen?': 'gen',
+  'Wem?': 'dat',
+  'Wen oder was?': 'akk',
+}
+
+/** Fachlicher Lösungswert, damit dieselbe Kasuslösung nicht in Serie erscheint. */
+export function answerKey(task: Task): string | null {
+  if (task.type !== 'case-identify' && task.type !== 'case-question') return null
+  if (task.interaction.kind !== 'choose') return null
+  return CASE_KEYS[task.interaction.correctId] ?? null
 }
 
 function difficultyTargets(count: number, mix: Readonly<Record<Difficulty, number>>): Record<Difficulty, number> {

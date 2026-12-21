@@ -73,6 +73,7 @@ describe('fachlicher Audit', () => {
       BOOLEAN_LOW_VALUE: 0,
       MISSING_CONTEXT: 0,
       MISSING_TARGET_MARK: 0,
+      AMBIGUOUS_SIE: 0,
     })
   })
 })

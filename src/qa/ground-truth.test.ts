@@ -101,7 +101,7 @@ describe('Geprüfte Kerninhalte', () => {
     expect(chosen('verb-form-nehmen-du')).toBe('nimmst')
     expect(chosen('verb-form-lesen-du')).toBe('liest')
     expect(chosen('verb-form-helfen-du')).toBe('hilfst')
-    expect(taskById('verb-form-sein-sie').feedbackCorrect).toMatch(/Höflichkeitsform Sie/)
+    expect(taskById('verb-form-sein-sie').feedbackCorrect).toMatch(/Höflichkeitsform „Sie“/)
     expect(chosen('verb-past-sein')).toBe('war')
     expect(chosen('verb-past-haben')).toBe('hatte')
     expect(chosen('verb-part-gehen')).toBe('gegangen')

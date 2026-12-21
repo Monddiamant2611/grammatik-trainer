@@ -10,6 +10,21 @@ function choose(prompt: string, answer: string, options: readonly string[], hint
   }
 }
 
+function inputTry(prompt: string, answer: string, hint: string, settle: string): FoundationTry {
+  return { kind: 'input', prompt, correctAnswers: [answer], hint, settle }
+}
+
+function practiceInput(parent: string, index: number, title: string, lead: string, prompt: string, answer: string, observation: string, hint: string): FoundationStep {
+  return {
+    id: `${parent}-u${index}`,
+    title,
+    lead,
+    try: inputTry(prompt, answer, hint, observation),
+    observation,
+    explanation: observation,
+  }
+}
+
 function practice(parent: string, index: number, title: string, lead: string, prompt: string, options: readonly string[], answer: string, observation: string, hint: string): FoundationStep {
   if (!options.includes(answer)) throw new Error(`Übung ${parent}: Antwort fehlt (${answer})`)
   return {
@@ -627,13 +642,13 @@ function special(parent: string): FoundationStep[] {
         lead: 'Plural ist die Mehrzahl: aus Hund wird Hunde.',
         concept: { term: 'Plural', definition: 'Die Mehrzahl eines Substantivs.' },
         examples: ['Hund → Hunde'],
-        try: choose('Bilde den Plural von „Hund“.', 'Hunde', ['Hunde', 'Hunden', 'Hunds'], 'Die Mehrzahl von Hund lautet nicht wie der Genitiv.'),
+        try: inputTry('Bilde den Plural von „Hund“.', 'Hunde', 'Die Mehrzahl von Hund lautet nicht wie der Genitiv.', 'Die Mehrzahl von Hund heißt Hunde.'),
         observation: 'Die Mehrzahl von Hund heißt Hunde.',
         explanation: 'Die Mehrzahl von Hund heißt Hunde.',
         merksatz: 'Plural = Mehrzahl.',
       },
-      practice('n4-plural', 1, 'Plural bilden', 'Kind', 'Bilde den Plural von „Kind“.', ['Kinden', 'Kinder', 'Kinds'], 'Kinder', 'Die Mehrzahl von Kind heißt Kinder.', 'Nicht jede Mehrzahl endet auf -en.'),
-      practice('n4-plural', 2, 'Plural übertragen', 'Buch', 'Bilde den Plural von „Buch“.', ['Buche', 'Bücher', 'Buchs'], 'Bücher', 'Die Mehrzahl von Buch heißt Bücher.', 'Achte auf den Umlaut.'),
+      practiceInput('n4-plural', 1, 'Plural bilden', 'Kind', 'Bilde den Plural von „Kind“.', 'Kinder', 'Die Mehrzahl von Kind heißt Kinder.', 'Nicht jede Mehrzahl endet auf -en.'),
+      practiceInput('n4-plural', 2, 'Plural übertragen', 'Buch', 'Bilde den Plural von „Buch“.', 'Bücher', 'Die Mehrzahl von Buch heißt Bücher.', 'Achte auf den Umlaut.'),
     ]
   }
   if (parent === 'n6') {
@@ -722,13 +737,13 @@ function special(parent: string): FoundationStep[] {
       {
         id: 'v4-plural',
         title: 'Plural der Person',
-        lead: 'Im Plural heißen die Personen wir, ihr und sie.',
+        lead: 'Im Plural heißen die Personen wir, ihr und sie (Plural).',
         concept: { term: 'Numerus beim Verb', definition: 'Auch die Personalform hat Singular oder Plural.' },
-        examples: ['wir machen', 'ihr macht', 'sie machen'],
-        try: choose('Wie heißt machen für ihr?', 'ihr macht', ['wir machen', 'ihr macht', 'sie machen'], 'ihr ist die 2. Person Plural.'),
+        examples: ['wir machen', 'ihr macht', 'sie (Plural) machen'],
+        try: choose('Wie heißt machen für ihr?', 'ihr macht', ['wir machen', 'ihr macht', 'sie (Plural) machen'], 'ihr ist die 2. Person Plural.'),
         observation: 'ihr macht ist die 2. Person Plural.',
         explanation: 'ihr macht ist die 2. Person Plural.',
-        merksatz: 'Plural: wir, ihr, sie.',
+        merksatz: 'Plural: wir, ihr, sie (Plural). „Sie“ mit großem S ist die Höflichkeitsform.',
       },
       practice('v4-plural', 1, 'Plural anwenden', 'spielen', 'Wie heißt spielen für wir?', ['spielst', 'spielt', 'spielen'], 'spielen', 'wir spielen ist die 1. Person Plural.', 'Die Form gleicht hier dem Infinitiv.'),
     ]

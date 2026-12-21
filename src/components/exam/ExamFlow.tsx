@@ -1,7 +1,7 @@
 import { useState } from 'react'
 import { AREA_IDS, areaById, type AreaId } from '../../domain/areas'
 import { describeAnswer, describeSolution } from '../../engine/answer-text'
-import { isComplete, isCorrect, initialAnswer } from '../../engine/check'
+import { isComplete, isCorrect, initialAnswer, trainingFeedback } from '../../engine/check'
 import {
   buildExam,
   buildPracticeRound,
@@ -482,7 +482,7 @@ function PracticeRound({
         {task.stimulus && <MarkedStimulus text={task.stimulus} target={task.target?.surface} />}
         <TaskInteraction task={task} answer={answer} locked={checked} tone="training" onChange={setAnswer} />
         {checked && answer && <p className="feedback-status">{correct ? 'Das stimmt.' : 'Schau noch einmal hin.'}</p>}
-        {checked && <p>{correct ? task.feedbackCorrect : task.feedbackIncorrect}</p>}
+        {checked && answer && <p>{trainingFeedback(task, answer, correct)}</p>}
         <div className="exercise-actions">
           {!checked && (
             <button

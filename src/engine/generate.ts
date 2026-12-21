@@ -11,7 +11,7 @@ import {
   prepositionExamples,
   type CaseId,
 } from '../data/cases'
-import { withCaseContrast } from '../data/case-contrast'
+import { withEditorialCaseContext } from '../data/case-contrast'
 import { capitalizationSentences, reasonLabels } from '../data/capitalization'
 import {
   articleProbes,
@@ -148,8 +148,8 @@ export function buildNounTasks(): Task[] {
     }))
   }
 
-  const plurals = pluralProbes.map((item) => item.plural)
   for (const probe of pluralProbes) {
+    const accepted = 'alternates' in probe && Array.isArray(probe.alternates) ? [probe.plural, ...probe.alternates] : [probe.plural]
     tasks.push(task({
       id: `noun-plural-${probe.singular}`,
       area: 'nouns',
@@ -158,9 +158,9 @@ export function buildNounTasks(): Task[] {
       difficulty: 1,
       tags: ['nomen', 'mehrzahl'],
       prompt: `Wie lautet der Plural (Mehrzahl) von „${probe.singular}“?`,
-      interaction: { kind: 'choose', layout: 'stack', options: options(plurals), correctId: probe.plural },
+      interaction: { kind: 'input', correctAnswers: accepted, ignoreCase: true, placeholder: 'Plural eingeben' },
       feedbackCorrect: `Die Mehrzahl von ${probe.singular} lautet ${probe.plural}. Viele Substantive können in Einzahl und Mehrzahl stehen.`,
-      feedbackIncorrect: `Die Mehrzahl von ${probe.singular} lautet ${probe.plural}. Viele Substantive können in Einzahl und Mehrzahl stehen.`,
+      feedbackIncorrect: `Noch nicht. Der Plural von „${probe.singular}“ lautet „${probe.plural}“.`,
     }))
   }
 
@@ -282,7 +282,7 @@ export function buildCaseTasks(): Task[] {
   const caseOptions = options(caseIds.map((id) => caseLabels[id]))
   const questionOptions = options(caseIds.map((id) => caseQuestions[id]))
 
-  for (const sentence of caseSentences.map(withCaseContrast)) {
+  for (const sentence of caseSentences.map(withEditorialCaseContext)) {
     for (const [index, target] of sentence.targets.entries()) {
       requireWord(sentence.sentence, target.surface, sentence.id)
       const reason = `„${target.label}“ steht im ${caseLabels[target.caseId]}, weil die Wortgruppe auf „${caseQuestions[target.caseId]}“ antwortet.`
@@ -711,7 +711,10 @@ function personContext(infinitive: string, person: Person, form: string): string
 }
 
 function conjugationPrompt(infinitive: string, person: Person, difficulty: Difficulty): string {
-  if (difficulty === 1) return `Konjugiere „${infinitive}“ für „${person}“.`
+  if (difficulty === 1) {
+    const cue = person === 'sie' ? 'sie (Plural)' : person
+    return `Konjugiere „${infinitive}“ für „${cue}“.`
+  }
   if (difficulty === 2) return `Konjugiere „${infinitive}“ in der ${personLabels[person]}.`
   return `Bilde die ${personLabels[person]} von „${infinitive}“ im Präsens.`
 }
@@ -728,8 +731,8 @@ export function buildVerbTasks(): Task[] {
       const sentence = contextual ? personContext(verb.infinitive, person, form) : undefined
       if (sentence) requireWord(sentence, form, `${verb.infinitive}-${person}`)
       const personNote = [
-        person === 'er' ? ' Die Form gilt ebenso für sie und es.' : '',
-        person === 'sie' ? ' sie meint hier die Mehrzahl. Die Höflichkeitsform Sie hat dieselbe Form.' : '',
+        person === 'er' ? ' Die Form gilt ebenso für sie (Singular) und es.' : '',
+        person === 'sie' ? ' „sie“ meint hier die Mehrzahl. Die Höflichkeitsform „Sie“ wird großgeschrieben.' : '',
       ].join('')
       tasks.push(task({
         id: `verb-person-${verb.infinitive}-${person}`,
@@ -1200,15 +1203,21 @@ export function buildCapitalizationTasks(): Task[] {
       typeLabel: 'Satz korrigieren',
       difficulty: sentence.difficulty,
       tags: ['großschreibung'],
-      prompt: 'Welche Schreibweise ist richtig?',
+      prompt: /(?:^|[^\p{L}])[Ss]ie(?:[^\p{L}]|$)/u.test(`${sentence.faultySentence} ${sentence.correctSentence}`)
+        ? 'Welche Schreibweise der Höflichkeitsform ist richtig?'
+        : 'Welche Schreibweise ist richtig?',
       interaction: {
         kind: 'choose',
         layout: 'pair',
         options: options([sentence.faultySentence, sentence.correctSentence]),
         correctId: sentence.correctSentence,
       },
-      feedbackCorrect: `Richtig ist: ${sentence.correctSentence}`,
-      feedbackIncorrect: `Richtig ist: ${sentence.correctSentence}`,
+      feedbackCorrect: /(?:^|[^\p{L}])[Ss]ie(?:[^\p{L}]|$)/u.test(sentence.correctSentence)
+        ? `Richtig ist: ${sentence.correctSentence} Die Höflichkeitsform „Sie“ wird großgeschrieben.`
+        : `Richtig ist: ${sentence.correctSentence}`,
+      feedbackIncorrect: /(?:^|[^\p{L}])[Ss]ie(?:[^\p{L}]|$)/u.test(sentence.correctSentence)
+        ? `Richtig ist: ${sentence.correctSentence} Die Höflichkeitsform „Sie“ wird großgeschrieben.`
+        : `Richtig ist: ${sentence.correctSentence}`,
     }))
     const correctTokens = wordTokens(sentence.correctSentence)
     tasks.push(task({
