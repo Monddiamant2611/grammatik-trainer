@@ -1,5 +1,5 @@
 import { useState } from 'react'
-import { areaById, type AreaId } from '../../domain/areas'
+import { areaById, eyebrowClassName, type AreaId } from '../../domain/areas'
 import type { FoundationStep, FoundationTry } from '../../foundations/types'
 import { foundationModule, tutorialModule } from '../../foundations/content'
 import { useProgress } from '../../progress/ProgressContext'
@@ -51,7 +51,7 @@ export function FoundationsFlow({
   return (
     <section className="content-task">
       <header className="page-header">
-        <span className="eyebrow">{definition.title} · Tutorial</span>
+        <span className={eyebrowClassName(`${definition.title} · Tutorial`)}>{definition.title} · Tutorial</span>
         <h1>{step.title}</h1>
         <p className="step-line">Schritt {index + 1} von {module.steps.length} · ohne Bewertung</p>
       </header>

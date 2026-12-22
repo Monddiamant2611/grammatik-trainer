@@ -42,7 +42,7 @@ export type Interaction =
   | { kind: 'toggle'; tokens: ToggleToken[] }
   | { kind: 'commas'; words: string[]; correctSlots: number[] }
   | { kind: 'bool'; correct: boolean }
-  | { kind: 'input'; correctAnswers: string[]; ignoreCase?: boolean; placeholder?: string }
+  | { kind: 'input'; correctAnswers: string[]; ignoreCase?: boolean; placeholder?: string; optionalEndPunctuation?: boolean }
 
 export interface Task {
   id: string

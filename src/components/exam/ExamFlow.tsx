@@ -1,5 +1,5 @@
 import { useState } from 'react'
-import { AREA_IDS, areaById, type AreaId } from '../../domain/areas'
+import { AREA_IDS, areaById, eyebrowClassName, type AreaId } from '../../domain/areas'
 import { describeAnswer, describeSolution } from '../../engine/answer-text'
 import { isComplete, isCorrect, initialAnswer, trainingFeedback } from '../../engine/check'
 import {
@@ -36,7 +36,7 @@ const AREA_LABEL: Record<AreaId, string> = {
   verbs: 'Verben',
   tenses: 'Zeitformen',
   voice: 'Aktiv & Passiv',
-  capitalization: 'Groß- & Kleinschreibung',
+  capitalization: 'Groß- und Kleinschreibung',
   spelling: 'Rechtschreibung',
 }
 
@@ -191,7 +191,7 @@ export function ExamFlow({ onExit }: { onExit: () => void }) {
         <div className="review-list">
           {misses.map((item) => (
             <article key={item.task.id} className="learning-card">
-              <span className="eyebrow">{AREA_LABEL[item.task.area]}</span>
+              <span className={eyebrowClassName(AREA_LABEL[item.task.area])}>{AREA_LABEL[item.task.area]}</span>
               <h2>{item.task.typeLabel}</h2>
               <p className="prompt">{item.task.prompt}</p>
               {item.task.stimulus && <MarkedStimulus text={item.task.stimulus} target={item.task.target?.surface} />}
@@ -373,7 +373,7 @@ function ExamTask({
     <section className="content-task">
       <header className="task-header">
         <div>
-          <span className="eyebrow">{AREA_LABEL[task.area]}</span>
+          <span className={eyebrowClassName(AREA_LABEL[task.area])}>{AREA_LABEL[task.area]}</span>
           <h1>{task.typeLabel}</h1>
         </div>
         <p className="step-line">Aufgabe {index + 1} von {total}</p>
@@ -472,7 +472,7 @@ function PracticeRound({
     <section className="content-task">
       <header className="task-header">
         <div>
-          <span className="eyebrow">Passend weiterüben · {areaById(task.area).title}</span>
+          <span className={eyebrowClassName(`Passend weiterüben · ${areaById(task.area).title}`)}>Passend weiterüben · {areaById(task.area).title}</span>
           <h1>{task.typeLabel}</h1>
         </div>
         <p className="step-line">Aufgabe {index + 1} von {tasks.length}</p>

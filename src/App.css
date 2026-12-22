@@ -67,6 +67,10 @@
   font-weight: 700;
   color: var(--accent-deep);
 }
+.eyebrow-keep-case {
+  text-transform: none;
+  letter-spacing: .04em;
+}
 .area-grid, .progress-list {
   display: grid;
   grid-template-columns: repeat(auto-fit, minmax(280px, 1fr));

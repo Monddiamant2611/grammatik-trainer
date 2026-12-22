@@ -136,7 +136,7 @@ describe('Geprüfte Kerninhalte', () => {
   })
 
   it('bildet das Passiv mit worden und macht das Objekt zum Subjekt', () => {
-    expect(chosen('voice-to-passive-v07')).toBe('Das Fenster wird von Mia geöffnet.')
+    expect(typed('voice-to-passive-v07')).toBe('Das Fenster wird nach der Pause von Mia geöffnet.')
     expect(taskById('voice-to-passive-v07').feedbackCorrect).toMatch(/Akkusativobjekt des Aktivsatzes wird im Passivsatz zum Subjekt/)
     expect(chosen('voice-tense-v01')).toBe('Passiv Präsens')
     expect(chosen('voice-tense-v11')).toBe('Passiv Präteritum')
@@ -144,9 +144,9 @@ describe('Geprüfte Kerninhalte', () => {
     expect(chosen('voice-tense-v15')).toBe('Passiv Plusquamperfekt')
     expect(chosen('voice-tense-v16')).toBe('Passiv Futur I')
     expect(chosen('voice-futur2')).toBe('Passiv Futur II')
-    expect(chosen('voice-fix-ve2')).toBe('Der Ball ist geschossen worden.')
+    expect(typed('voice-fix-ve2')).toBe('Der Ball ist nach dem Spiel geschossen worden.')
     expect(taskById('voice-fix-ve2').feedbackCorrect).toMatch(/nicht geworden/)
-    expect(taskById('voice-build-v13').interaction).toMatchObject({ correctIds: ['ist', 'aufgeräumt', 'worden'] })
+    expect(taskById('voice-build-v13').interaction).toMatchObject({ correctIds: ['ist-0', 'aufgeräumt-1', 'worden-2'] })
     expect(marked('voice-tap-ve2')).toEqual(['geworden'])
   })
 
@@ -162,7 +162,7 @@ describe('Geprüfte Kerninhalte', () => {
     expect(heute?.tokens[0]).toMatchObject({ correct: 'Heute', reason: 'sentence' })
     expect(marked('cap-nouns-k02')).toEqual(['Lena', 'Freundin'])
     expect(marked('cap-nouns-k16')).not.toContain('Montags')
-    expect(chosen('cap-compare-k13')).toMatch(/^Ostern/)
+    expect(typed('cap-compare-k13')).toBe('Ostern besuchen wir unsere Großeltern im alten Haus.')
     expect(chosen('cap-reason-k14-1')).toBe('Monat')
     expect(chosen('cap-reason-k15-1')).toBe('Jahreszeit')
     expect(chosen('cap-reason-k09-2')).toBe('Anrede')

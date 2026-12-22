@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState } from 'react'
-import { areaById, isAreaId, type AreaId, type TrainingArea } from '../../domain/areas'
+import { areaById, eyebrowClassName, isAreaId, type AreaId, type TrainingArea } from '../../domain/areas'
 import { isComplete, isCorrect, initialAnswer, trainingFeedback } from '../../engine/check'
 import { preferredDifficulties } from '../../engine/difficulty'
 import { allTasks, tasksFor } from '../../engine/generate'
@@ -112,7 +112,7 @@ function TaskCard({
     <section className="content-task">
       <header className="task-header">
         <div>
-          <span className="eyebrow">{title}</span>
+          <span className={eyebrowClassName(title)}>{title}</span>
           <h1>{task.typeLabel}</h1>
         </div>
         <p className="step-line">Aufgabe {index + 1} von {total}</p>

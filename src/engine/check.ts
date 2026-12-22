@@ -28,12 +28,17 @@ export function normalizeInput(value: string): string {
   return value.normalize('NFC').trim().replace(/\s+/g, ' ')
 }
 
+function comparableInput(value: string, optionalEndPunctuation: boolean | undefined): string {
+  const typed = normalizeInput(value)
+  return optionalEndPunctuation ? typed.replace(/[.!?]$/u, '') : typed
+}
+
 export function inputMatches(task: Task, value: string): boolean {
   const interaction = task.interaction
   if (interaction.kind !== 'input') return false
-  const typed = normalizeInput(value)
+  const typed = comparableInput(value, interaction.optionalEndPunctuation)
   return interaction.correctAnswers.some((answer) => {
-    const expected = normalizeInput(answer)
+    const expected = comparableInput(answer, interaction.optionalEndPunctuation)
     return interaction.ignoreCase
       ? typed.toLocaleLowerCase('de') === expected.toLocaleLowerCase('de')
       : typed === expected
@@ -43,10 +48,10 @@ export function inputMatches(task: Task, value: string): boolean {
 export function capitalizationOnlyMiss(task: Task, value: string): string | null {
   const interaction = task.interaction
   if (interaction.kind !== 'input' || !interaction.ignoreCase) return null
-  const typed = normalizeInput(value)
-  const exact = interaction.correctAnswers.some((answer) => normalizeInput(answer) === typed)
+  const typed = comparableInput(value, interaction.optionalEndPunctuation)
+  const exact = interaction.correctAnswers.some((answer) => comparableInput(answer, interaction.optionalEndPunctuation) === typed)
   if (exact) return null
-  return interaction.correctAnswers.find((answer) => normalizeInput(answer).toLocaleLowerCase('de') === typed.toLocaleLowerCase('de')) ?? null
+  return interaction.correctAnswers.find((answer) => comparableInput(answer, interaction.optionalEndPunctuation).toLocaleLowerCase('de') === typed.toLocaleLowerCase('de')) ?? null
 }
 
 export function trainingFeedback(task: Task, answer: Answer, correct: boolean): string {

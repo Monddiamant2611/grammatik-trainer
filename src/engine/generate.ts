@@ -1054,14 +1054,45 @@ function tenseFeedback(tense: (typeof tenseIds)[number], parts: readonly string[
   return `„${marked}“ besteht aus werden, dem Partizip II und haben oder sein. Das ist das Futur II, die vollendete Zukunft.`
 }
 
+function startPhrase(phrase: string): string {
+  return phrase.charAt(0).toLocaleUpperCase('de') + phrase.slice(1)
+}
+
+function sentenceAnswers(...sentences: string[]): string[] {
+  const answers = new Set<string>()
+  for (const sentence of sentences) {
+    const trimmed = sentence.trim()
+    answers.add(trimmed)
+    answers.add(trimmed.replace(/[.!?]$/u, ''))
+  }
+  return [...answers]
+}
+
+function tenseChoices(difficulty: Difficulty): VoiceTense[] {
+  if (difficulty === 1) return ['praesens', 'praeteritum', 'perfekt', 'plusquam']
+  if (difficulty === 2) return ['praesens', 'praeteritum', 'perfekt', 'plusquam', 'futur1']
+  return [...voiceTenseIds]
+}
+
+function replaceOnce(sentence: string, word: string, replacement: string): string {
+  const escaped = word.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')
+  return sentence.replace(new RegExp(`(?<![\\p{L}\\p{N}])${escaped}(?![\\p{L}\\p{N}])`, 'u'), replacement)
+}
+
+function participleOf(parts: readonly string[]): string {
+  return parts.find((part) => !['wird', 'werden', 'wurde', 'wurden', 'ist', 'sind', 'war', 'waren', 'worden', 'sein'].includes(part)) ?? parts[1] ?? parts[0] ?? ''
+}
+
 export function buildVoiceTasks(): Task[] {
   const tasks: Task[] = []
-  const tenseOptions = options(voiceTenseIds.map((id) => voiceTenseLabels[id]))
   for (const pair of voicePairs) {
     for (const part of pair.parts) requireWord(pair.passive, part, pair.id)
     requireWord(pair.passive, pair.passiveAgent, pair.id)
     requireWord(pair.active, pair.activeObject, pair.id)
-    const pairOptions = options([pair.active, pair.passive])
+    const tenseOptions = options(tenseChoices(pair.difficulty).map((id) => voiceTenseLabels[id]))
+    const verbGroup = pair.parts.join(' ')
+    const participle = participleOf(pair.parts)
+    const auxiliary = pair.parts[0] ?? ''
     tasks.push(task({
       id: `voice-active-${pair.id}`,
       area: 'voice',
@@ -1129,9 +1160,14 @@ export function buildVoiceTasks(): Task[] {
       typeLabel: 'Aktiv in Passiv',
       difficulty: pair.difficulty,
       tags: ['genus', 'umformen'],
-      prompt: 'Forme den Satz ins Passiv um.',
+      prompt: `Forme den Satz ins Passiv um. Beginne mit „${startPhrase(pair.patient)}“.`,
       stimulus: pair.active,
-      interaction: { kind: 'choose', layout: 'stack', options: pairOptions, correctId: pair.passive },
+      interaction: {
+        kind: 'input',
+        correctAnswers: sentenceAnswers(pair.passive),
+        placeholder: 'Passivsatz eingeben',
+        optionalEndPunctuation: true,
+      },
       feedbackCorrect: `Das Akkusativobjekt des Aktivsatzes wird im Passivsatz zum Subjekt. ${pair.passive}`,
       feedbackIncorrect: `Das Akkusativobjekt des Aktivsatzes wird im Passivsatz zum Subjekt. ${pair.passive}`,
     }))
@@ -1142,28 +1178,102 @@ export function buildVoiceTasks(): Task[] {
       typeLabel: 'Passiv in Aktiv',
       difficulty: pair.difficulty,
       tags: ['genus', 'umformen'],
-      prompt: 'Forme den Satz ins Aktiv um.',
+      prompt: `Forme den Satz ins Aktiv um. Beginne mit „${startPhrase(pair.agent)}“.`,
       stimulus: pair.passive,
-      interaction: { kind: 'choose', layout: 'stack', options: pairOptions, correctId: pair.active },
+      interaction: {
+        kind: 'input',
+        correctAnswers: sentenceAnswers(pair.active),
+        placeholder: 'Aktivsatz eingeben',
+        optionalEndPunctuation: true,
+      },
       feedbackCorrect: `Im Aktiv handelt ${pair.agent} selbst: ${pair.active}`,
       feedbackIncorrect: `Im Aktiv handelt ${pair.agent} selbst: ${pair.active}`,
     }))
+    if (pair.parts.length >= 3) {
+      tasks.push(task({
+        id: `voice-build-${pair.id}`,
+        area: 'voice',
+        type: 'voice-build',
+        typeLabel: 'Passivform zusammensetzen',
+        difficulty: 3,
+        tags: ['genus', 'formen'],
+        prompt: 'Ordne die Verbgruppe des Passivs.',
+        stimulus: pair.passive,
+        interaction: {
+          kind: 'order',
+          items: pair.parts.map((part, index) => ({ id: `${part}-${index}`, text: part })),
+          correctIds: pair.parts.map((part, index) => `${part}-${index}`),
+        },
+        feedbackCorrect: `${verbGroup} ergibt die Passivform in: ${pair.passive}`,
+        feedbackIncorrect: `Die Reihenfolge ist ${pair.parts.join(' – ')}.`,
+      }))
+    } else {
+      tasks.push(task({
+        id: `voice-build-${pair.id}`,
+        area: 'voice',
+        type: 'voice-build',
+        typeLabel: 'Passivverbgruppe bilden',
+        difficulty: pair.difficulty,
+        tags: ['genus', 'formen'],
+        prompt: 'Wie lautet die Verbgruppe des Passivs?',
+        stimulus: pair.passive,
+        interaction: { kind: 'input', correctAnswers: [verbGroup], placeholder: 'Verbgruppe eingeben' },
+        feedbackCorrect: `Die Verbgruppe lautet ${verbGroup}.`,
+        feedbackIncorrect: `Die Verbgruppe lautet ${verbGroup}.`,
+      }))
+    }
     tasks.push(task({
-      id: `voice-build-${pair.id}`,
+      id: `voice-form-${pair.id}`,
       area: 'voice',
-      type: 'voice-build',
-      typeLabel: 'Passivform zusammensetzen',
-      difficulty: pair.parts.length > 2 ? 3 : pair.difficulty,
+      type: 'voice-form',
+      typeLabel: 'Passivverbgruppe bilden',
+      difficulty: pair.difficulty,
       tags: ['genus', 'formen'],
-      prompt: 'Ordne die Verbgruppe des Passivs.',
+      prompt: `Bilde die Verbgruppe des Passivs im ${voiceTenseLabels[pair.tense].replace('Passiv ', '')}.`,
+      stimulus: pair.active,
+      interaction: { kind: 'input', correctAnswers: [verbGroup], placeholder: 'Verbgruppe eingeben' },
+      feedbackCorrect: `Zum Aktivsatz gehört die Passivverbgruppe ${verbGroup}.`,
+      feedbackIncorrect: `Zum Aktivsatz gehört die Passivverbgruppe ${verbGroup}.`,
+    }))
+    const markTokens = wordTokens(pair.passive)
+    tasks.push(task({
+      id: `voice-mark-${pair.id}`,
+      area: 'voice',
+      type: 'voice-mark',
+      typeLabel: 'Passivverbgruppe markieren',
+      difficulty: pair.difficulty,
+      tags: ['genus', 'formen'],
+      prompt: 'Markiere alle Teile der Passivverbgruppe.',
       stimulus: pair.passive,
-      interaction: {
-        kind: 'order',
-        items: pair.parts.map((part) => ({ id: part, text: part })),
-        correctIds: [...pair.parts],
-      },
-      feedbackCorrect: `${pair.parts.join(' ')} ergibt die Passivform in: ${pair.passive}`,
-      feedbackIncorrect: `Die Reihenfolge ist ${pair.parts.join(' – ')}.`,
+      interaction: { kind: 'mark', tokens: markTokens, correctIds: idsForWords(markTokens, pair.parts, pair.id), mode: 'multi' },
+      feedbackCorrect: `Die Passivverbgruppe besteht aus ${listWords(pair.parts)}.`,
+      feedbackIncorrect: `Die Passivverbgruppe besteht aus ${listWords(pair.parts)}.`,
+    }))
+    tasks.push(task({
+      id: `voice-aux-${pair.id}`,
+      area: 'voice',
+      type: 'voice-aux',
+      typeLabel: 'Hilfsverb ergänzen',
+      difficulty: pair.difficulty,
+      tags: ['genus', 'formen'],
+      prompt: 'Ergänze das Hilfsverb der Passivform.',
+      stimulus: replaceOnce(pair.passive, auxiliary, '___'),
+      interaction: { kind: 'input', correctAnswers: [auxiliary], placeholder: 'Hilfsverb eingeben' },
+      feedbackCorrect: `Das Hilfsverb lautet ${auxiliary}. Vollständig: ${pair.passive}`,
+      feedbackIncorrect: `Das Hilfsverb lautet ${auxiliary}. Vollständig: ${pair.passive}`,
+    }))
+    tasks.push(task({
+      id: `voice-part-${pair.id}`,
+      area: 'voice',
+      type: 'voice-part',
+      typeLabel: 'Partizip II ergänzen',
+      difficulty: pair.difficulty,
+      tags: ['genus', 'formen'],
+      prompt: 'Ergänze das Partizip II der Passivform.',
+      stimulus: replaceOnce(pair.passive, participle, '___'),
+      interaction: { kind: 'input', correctAnswers: [participle], placeholder: 'Partizip II eingeben' },
+      feedbackCorrect: `Das Partizip II lautet ${participle}. Vollständig: ${pair.passive}`,
+      feedbackIncorrect: `Das Partizip II lautet ${participle}. Vollständig: ${pair.passive}`,
     }))
     tasks.push(task({
       id: `voice-tense-${pair.id}`,
@@ -1174,14 +1284,12 @@ export function buildVoiceTasks(): Task[] {
       tags: ['genus', pair.tense],
       prompt: pair.difficulty === 1
         ? 'In welchem Tempus steht dieses Passiv?'
-        : pair.difficulty === 2
-          ? 'Bestimme das Tempus dieses Passivs.'
-          : 'Bestimme Genus verbi und Tempus.',
+        : 'Bestimme das Tempus dieses Passivs.',
       stimulus: pair.passive,
-      target: marked(pair.passive, pair.parts.join(' ')),
+      target: marked(pair.passive, verbGroup),
       interaction: { kind: 'choose', layout: 'stack', options: tenseOptions, correctId: voiceTenseLabels[pair.tense] },
-      feedbackCorrect: `Die Form ${pair.parts.join(' ')} ist ${voiceTenseLabels[pair.tense]}.`,
-      feedbackIncorrect: `Die Form ${pair.parts.join(' ')} ist ${voiceTenseLabels[pair.tense]}.`,
+      feedbackCorrect: `Die Form ${verbGroup} ist ${voiceTenseLabels[pair.tense]}.`,
+      feedbackIncorrect: `Die Form ${verbGroup} ist ${voiceTenseLabels[pair.tense]}.`,
     }))
   }
 
@@ -1195,9 +1303,95 @@ export function buildVoiceTasks(): Task[] {
     tags: ['genus', 'futur2'],
     prompt: 'Bestimme das Tempus.',
     stimulus: voicePatternSentence.sentence,
-    interaction: { kind: 'choose', layout: 'stack', options: tenseOptions, correctId: voiceTenseLabels.futur2 },
+    interaction: { kind: 'choose', layout: 'stack', options: options(voiceTenseIds.map((id) => voiceTenseLabels[id])), correctId: voiceTenseLabels.futur2 },
     feedbackCorrect: 'werden + Partizip II + worden sein bildet das Passiv Futur II.',
     feedbackIncorrect: 'werden + Partizip II + worden sein bildet das Passiv Futur II.',
+  }))
+
+  tasks.push(task({
+    id: 'voice-form-geloest',
+    area: 'voice',
+    type: 'voice-form',
+    typeLabel: 'Passivverbgruppe bilden',
+    difficulty: 2,
+    tags: ['genus', 'formen'],
+    prompt: 'Wie lautet die Verbgruppe des Passivs im Präteritum?',
+    stimulus: 'Die Aufgabe wurde vom Schüler gelöst.',
+    interaction: { kind: 'input', correctAnswers: ['wurde gelöst'], placeholder: 'Verbgruppe eingeben' },
+    feedbackCorrect: 'Die Verbgruppe lautet wurde gelöst.',
+    feedbackIncorrect: 'Die Verbgruppe lautet wurde gelöst.',
+  }))
+  tasks.push(task({
+    id: 'voice-to-active-felix',
+    area: 'voice',
+    type: 'voice-to-active',
+    typeLabel: 'Passiv in Aktiv',
+    difficulty: 2,
+    tags: ['genus', 'umformen'],
+    prompt: 'Forme den Satz ins Aktiv um. Beginne mit „Felix“.',
+    stimulus: 'Das Spielzeug wurde von Felix repariert.',
+    interaction: {
+      kind: 'input',
+      correctAnswers: sentenceAnswers('Felix reparierte das Spielzeug.'),
+      placeholder: 'Aktivsatz eingeben',
+      optionalEndPunctuation: true,
+    },
+    feedbackCorrect: 'Im Aktiv handelt Felix selbst: Felix reparierte das Spielzeug.',
+    feedbackIncorrect: 'Im Aktiv handelt Felix selbst: Felix reparierte das Spielzeug.',
+  }))
+  tasks.push(task({
+    id: 'voice-to-passive-mia',
+    area: 'voice',
+    type: 'voice-to-passive',
+    typeLabel: 'Aktiv in Passiv',
+    difficulty: 1,
+    tags: ['genus', 'umformen'],
+    prompt: 'Forme den Satz ins Passiv um. Beginne mit „Der Kuchen“.',
+    stimulus: 'Mia backte den Kuchen.',
+    interaction: {
+      kind: 'input',
+      correctAnswers: sentenceAnswers('Der Kuchen wurde von Mia gebacken.'),
+      placeholder: 'Passivsatz eingeben',
+      optionalEndPunctuation: true,
+    },
+    feedbackCorrect: 'Der Kuchen wurde von Mia gebacken.',
+    feedbackIncorrect: 'Der Kuchen wurde von Mia gebacken.',
+  }))
+  tasks.push(task({
+    id: 'voice-to-active-mia',
+    area: 'voice',
+    type: 'voice-to-active',
+    typeLabel: 'Passiv in Aktiv',
+    difficulty: 1,
+    tags: ['genus', 'umformen'],
+    prompt: 'Forme den Satz ins Aktiv um. Beginne mit „Mia“.',
+    stimulus: 'Der Kuchen wurde von Mia gebacken.',
+    interaction: {
+      kind: 'input',
+      correctAnswers: sentenceAnswers('Mia backte den Kuchen.'),
+      placeholder: 'Aktivsatz eingeben',
+      optionalEndPunctuation: true,
+    },
+    feedbackCorrect: 'Mia backte den Kuchen.',
+    feedbackIncorrect: 'Mia backte den Kuchen.',
+  }))
+  tasks.push(task({
+    id: 'voice-to-active-ben',
+    area: 'voice',
+    type: 'voice-to-active',
+    typeLabel: 'Passiv in Aktiv',
+    difficulty: 1,
+    tags: ['genus', 'umformen'],
+    prompt: 'Forme den Satz ins Aktiv um. Beginne mit „Ben“.',
+    stimulus: 'Das Fenster wurde von Ben geöffnet.',
+    interaction: {
+      kind: 'input',
+      correctAnswers: sentenceAnswers('Ben öffnete das Fenster.'),
+      placeholder: 'Aktivsatz eingeben',
+      optionalEndPunctuation: true,
+    },
+    feedbackCorrect: 'Ben öffnete das Fenster.',
+    feedbackIncorrect: 'Ben öffnete das Fenster.',
   }))
 
   tasks.push(task({
@@ -1223,8 +1417,14 @@ export function buildVoiceTasks(): Task[] {
       typeLabel: 'Fehler korrigieren',
       difficulty: 3,
       tags: ['genus', 'fehler'],
-      prompt: 'Welche Passivform ist korrekt?',
-      interaction: { kind: 'choose', layout: 'pair', options: options([error.faulty, error.correct]), correctId: error.correct },
+      prompt: 'Korrigiere den Passivsatz.',
+      stimulus: error.faulty,
+      interaction: {
+        kind: 'input',
+        correctAnswers: sentenceAnswers(error.correct),
+        placeholder: 'korrigierten Satz eingeben',
+        optionalEndPunctuation: true,
+      },
       feedbackCorrect: error.note,
       feedbackIncorrect: error.note,
     }))
@@ -1245,10 +1445,32 @@ export function buildVoiceTasks(): Task[] {
   return tasks
 }
 
+function mixedCapitalizationTokens(sentence: (typeof capitalizationSentences)[number]) {
+  let flipped = 0
+  const mixed = sentence.tokens.map((token, index) => {
+    const lower = token.correct.charAt(0).toLocaleLowerCase('de') + token.correct.slice(1)
+    const upper = token.correct.charAt(0).toLocaleUpperCase('de') + token.correct.slice(1)
+    if (token.correct === upper) return { ...token, faulty: lower }
+    if (token.correct === lower && upper !== lower && index > 0 && flipped < 2) {
+      flipped += 1
+      return { ...token, faulty: upper }
+    }
+    return { ...token, faulty: lower }
+  })
+  return mixed
+}
+
+function fusedSignal(sentence: string): string | null {
+  const words = sentence.match(/[\p{L}]+/gu) ?? []
+  return words.find((word) => ['am', 'im', 'beim', 'zum', 'zur', 'Am', 'Im', 'Beim', 'Zum', 'Zur'].includes(word)) ?? null
+}
+
 export function buildCapitalizationTasks(): Task[] {
   const tasks: Task[] = []
   for (const sentence of capitalizationSentences) {
-    const tokens = sentence.tokens.map((token, index) => ({ ...token, id: `${sentence.id}-${index}` }))
+    const mixed = sentence.toggle ? mixedCapitalizationTokens(sentence) : sentence.tokens
+    const tokens = mixed.map((token, index) => ({ ...token, id: `${sentence.id}-${index}` }))
+    const mixedFaulty = sentence.toggle ? renderToggle(mixed, 'faulty') : sentence.faultySentence
     if (sentence.toggle) {
       const renderedFaulty = renderToggle(sentence.tokens, 'faulty')
       const renderedCorrect = renderToggle(sentence.tokens, 'correct')
@@ -1258,14 +1480,16 @@ export function buildCapitalizationTasks(): Task[] {
       if (renderedCorrect !== sentence.correctSentence) {
         throw new Error(`${sentence.id} Lösung abweichend: ${renderedCorrect}`)
       }
+    }
+    if (sentence.toggle) {
       tasks.push(task({
         id: `cap-toggle-${sentence.id}`,
         area: 'capitalization',
         type: 'cap-toggle',
         typeLabel: 'Groß oder klein',
         difficulty: sentence.difficulty,
-        tags: ['großschreibung'],
-        prompt: 'Tippe die Wörter an, die du großschreiben willst. Der Satz startet in der fehlerhaften Schreibung.',
+        tags: ['großschreibung', 'kleinschreibung'],
+        prompt: 'Korrigiere die Groß- und Kleinschreibung. Tippe ein Wort an, um die Schreibweise zu wechseln.',
         interaction: { kind: 'toggle', tokens },
         feedbackCorrect: `So ist der Satz richtig: ${sentence.correctSentence}`,
         feedbackIncorrect: `So ist der Satz richtig: ${sentence.correctSentence}`,
@@ -1277,23 +1501,43 @@ export function buildCapitalizationTasks(): Task[] {
       type: 'cap-compare',
       typeLabel: 'Satz korrigieren',
       difficulty: sentence.difficulty,
-      tags: ['großschreibung'],
-      prompt: /(?:^|[^\p{L}])[Ss]ie(?:[^\p{L}]|$)/u.test(`${sentence.faultySentence} ${sentence.correctSentence}`)
-        ? 'Welche Schreibweise der Höflichkeitsform ist richtig?'
-        : 'Welche Schreibweise ist richtig?',
+      tags: ['großschreibung', 'kleinschreibung', 'produktiv'],
+      prompt: /(?:^|[^\p{L}])(?:Sie|Ihnen|Ihr)(?:[^\p{L}]|$)/u.test(sentence.correctSentence)
+        ? 'Schreibe den Satz mit korrekter Groß- und Kleinschreibung. Achte auf die Höflichkeitsform.'
+        : 'Schreibe den Satz mit korrekter Groß- und Kleinschreibung.',
+      stimulus: mixedFaulty,
       interaction: {
-        kind: 'choose',
-        layout: 'pair',
-        options: options([sentence.faultySentence, sentence.correctSentence]),
-        correctId: sentence.correctSentence,
+        kind: 'input',
+        correctAnswers: sentenceAnswers(sentence.correctSentence),
+        placeholder: 'Satz eingeben',
+        optionalEndPunctuation: true,
       },
-      feedbackCorrect: /(?:^|[^\p{L}])[Ss]ie(?:[^\p{L}]|$)/u.test(sentence.correctSentence)
-        ? `Richtig ist: ${sentence.correctSentence} Die Höflichkeitsform „Sie“ wird großgeschrieben.`
+      feedbackCorrect: /(?:^|[^\p{L}])(?:Sie|Ihnen|Ihr)(?:[^\p{L}]|$)/u.test(sentence.correctSentence)
+        ? `Richtig ist: ${sentence.correctSentence} Die Höflichkeitsform wird großgeschrieben.`
         : `Richtig ist: ${sentence.correctSentence}`,
-      feedbackIncorrect: /(?:^|[^\p{L}])[Ss]ie(?:[^\p{L}]|$)/u.test(sentence.correctSentence)
-        ? `Richtig ist: ${sentence.correctSentence} Die Höflichkeitsform „Sie“ wird großgeschrieben.`
+      feedbackIncorrect: /(?:^|[^\p{L}])(?:Sie|Ihnen|Ihr)(?:[^\p{L}]|$)/u.test(sentence.correctSentence)
+        ? `Richtig ist: ${sentence.correctSentence} Die Höflichkeitsform wird großgeschrieben.`
         : `Richtig ist: ${sentence.correctSentence}`,
     }))
+    const mixedTokens = wordTokens(mixedFaulty)
+    const wronglyCapitalized = mixed
+      .filter((token) => token.faulty !== token.correct && token.faulty.charAt(0) === token.faulty.charAt(0).toLocaleUpperCase('de') && token.correct.charAt(0) === token.correct.charAt(0).toLocaleLowerCase('de'))
+      .map((token) => token.faulty)
+    if (wronglyCapitalized.length > 0) {
+      tasks.push(task({
+        id: `cap-lower-${sentence.id}`,
+        area: 'capitalization',
+        type: 'cap-lower',
+        typeLabel: 'Falsche Großschreibung finden',
+        difficulty: sentence.difficulty,
+        tags: ['kleinschreibung'],
+        prompt: 'Markiere die Wörter, die fälschlich großgeschrieben sind.',
+        stimulus: mixedFaulty,
+        interaction: { kind: 'mark', tokens: mixedTokens, correctIds: idsForWords(mixedTokens, wronglyCapitalized, sentence.id), mode: 'multi' },
+        feedbackCorrect: `Kleinschreiben musst du: ${listWords(wronglyCapitalized.map((word) => word.charAt(0).toLocaleLowerCase('de') + word.slice(1)))}. Richtig ist: ${sentence.correctSentence}`,
+        feedbackIncorrect: `Kleinschreiben musst du: ${listWords(wronglyCapitalized.map((word) => word.charAt(0).toLocaleLowerCase('de') + word.slice(1)))}. Richtig ist: ${sentence.correctSentence}`,
+      }))
+    }
     const correctTokens = wordTokens(sentence.correctSentence)
     tasks.push(task({
       id: `cap-nouns-${sentence.id}`,
@@ -1308,8 +1552,25 @@ export function buildCapitalizationTasks(): Task[] {
       feedbackCorrect: `Substantive in diesem Satz: ${listWords(sentence.nouns)}.`,
       feedbackIncorrect: `Substantive in diesem Satz: ${listWords(sentence.nouns)}. Wörter am Satzanfang können auch ohne Substantiv großstehen.`,
     }))
-    for (const [index, token] of tokens.entries()) {
-      if (!token.reason || token.faulty === token.correct) continue
+    const signal = fusedSignal(sentence.correctSentence)
+    if (signal) {
+      const distractors = (sentence.correctSentence.match(/[\p{L}]+/gu) ?? []).filter((word) => word !== signal).slice(0, 3)
+      tasks.push(task({
+        id: `cap-signal-${sentence.id}`,
+        area: 'capitalization',
+        type: 'cap-signal',
+        typeLabel: 'Signalwort erkennen',
+        difficulty: maxDifficulty(sentence.difficulty, 2),
+        tags: ['großschreibung', 'signal'],
+        prompt: 'Welches Signalwort kann anzeigen, dass danach ein Nomen folgt? am = an dem, im = in dem, beim = bei dem, zum = zu dem.',
+        stimulus: sentence.correctSentence,
+        interaction: { kind: 'choose', layout: 'stack', options: options([signal, ...distractors]), correctId: signal },
+        feedbackCorrect: `„${signal}“ ist ein verschmolzener Artikel. Danach folgt oft ein Nomen.`,
+        feedbackIncorrect: `„${signal}“ ist ein verschmolzener Artikel. Danach folgt oft ein Nomen.`,
+      }))
+    }
+    for (const [index, token] of sentence.tokens.entries()) {
+      if (!token.reason || token.correct.charAt(0) !== token.correct.charAt(0).toLocaleUpperCase('de')) continue
       const label = reasonLabels[token.reason]
       const extras = token.reason === 'sentence'
         ? [reasonLabels.noun, reasonLabels.weekday]
@@ -1331,6 +1592,32 @@ export function buildCapitalizationTasks(): Task[] {
         feedbackIncorrect: token.note ?? `„${token.correct}“ steht groß, weil es als ${label} gilt.`,
       }))
     }
+  }
+
+  const contrasts = [
+    { id: 'essen', stimulus: 'Wir ___ heute gemeinsam im Garten.', answer: 'essen', other: 'Essen', note: 'essen ist hier das Verb und bleibt klein.' },
+    { id: 'Essen', stimulus: 'Beim ___ sprechen wir über die lange Reise.', answer: 'Essen', other: 'essen', note: 'Nach beim steht das nominalisierte Verb Essen.' },
+    { id: 'schwimmen', stimulus: 'Mia ___ jeden Dienstag im klaren See.', answer: 'schwimmt', other: 'Schwimmen', note: 'schwimmt ist das finite Verb und bleibt klein.' },
+    { id: 'Schwimmen', stimulus: 'Beim ___ trägt Mia eine blaue Badekappe.', answer: 'Schwimmen', other: 'schwimmen', note: 'Nach beim steht das nominalisierte Verb Schwimmen.' },
+    { id: 'lesen', stimulus: 'Die Kinder ___ jeden Abend ein Buch.', answer: 'lesen', other: 'Lesen', note: 'lesen ist hier das Verb und bleibt klein.' },
+    { id: 'Lesen', stimulus: 'Nach dem ___ erzählen die Kinder die Geschichte.', answer: 'Lesen', other: 'lesen', note: 'Nach dem steht das nominalisierte Verb Lesen.' },
+    { id: 'morgen', stimulus: '___ fahren wir früh mit dem Zug los.', answer: 'Morgen', other: 'morgen', note: 'Am Satzanfang steht Morgen groß. Gemeint ist der nächste Tag.' },
+    { id: 'Morgen', stimulus: 'Am ___ fahren wir früh mit dem Zug los.', answer: 'Morgen', other: 'morgen', note: 'Nach am steht das Nomen Morgen.' },
+  ]
+  for (const item of contrasts) {
+    tasks.push(task({
+      id: `cap-contrast-${item.id}`,
+      area: 'capitalization',
+      type: 'cap-contrast',
+      typeLabel: 'Verb oder Nominalisierung',
+      difficulty: 3,
+      tags: ['großschreibung', 'kleinschreibung', 'kontrast'],
+      prompt: 'Setze die richtige Schreibweise ein.',
+      stimulus: item.stimulus,
+      interaction: { kind: 'input', correctAnswers: [item.answer], placeholder: 'Wort eingeben' },
+      feedbackCorrect: item.note,
+      feedbackIncorrect: item.note,
+    }))
   }
   return tasks
 }

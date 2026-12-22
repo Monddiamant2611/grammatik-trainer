@@ -95,7 +95,15 @@ function familyAllows(task: Task, familyStreak: Map<string, { key: string; count
 
 function rebalance(next: Task, pool: readonly Task[], picked: readonly Task[], rng: () => number): Task {
   const group = pool.filter((item) => item.type === next.type)
-  const keyOf = next.type === 'noun-kind' ? nounSolution : next.type === 'adj-degree' ? degreeSolution : next.type === 'verb-form' ? formPerson : null
+  const keyOf = next.type === 'noun-kind'
+    ? nounSolution
+    : next.type === 'adj-degree'
+      ? degreeSolution
+      : next.type === 'verb-form'
+        ? formPerson
+        : next.type === 'voice-tense'
+          ? voiceTenseSolution
+          : null
   if (!keyOf || group.length === 0) return next
   const scarce = preferScarce(group, picked, keyOf)
   return scarce[Math.floor(rng() * scarce.length)] ?? next
@@ -139,11 +147,17 @@ function formPerson(task: Task): string | null {
   return task.id.match(/-(ich|du|er|wir|ihr|sie)$/)?.[1] ?? null
 }
 
+function voiceTenseSolution(task: Task): string | null {
+  if (task.type !== 'voice-tense' || task.interaction.kind !== 'choose') return null
+  return task.interaction.correctId
+}
+
 function answerFamily(task: Task): string | null {
   if (task.type === 'case-identify' || task.type === 'case-question') return 'case'
   if (task.type === 'noun-kind') return 'noun'
   if (task.type === 'adj-degree') return 'degree'
   if (task.type === 'verb-form') return 'person'
+  if (task.type === 'voice-tense') return 'voice-tense'
   return null
 }
 
@@ -167,6 +181,7 @@ export function answerKey(task: Task): string | null {
   if (task.type === 'noun-kind') return nounSolution(task)
   if (task.type === 'adj-degree') return degreeSolution(task)
   if (task.type === 'verb-form') return formPerson(task)
+  if (task.type === 'voice-tense') return voiceTenseSolution(task)
   return null
 }
 
