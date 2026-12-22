@@ -204,8 +204,8 @@ describe('Konjugation', () => {
     expect(forms.regnen).toMatchObject({ du: 'regnest', er: 'regnet', ihr: 'regnet' })
     expect(forms.laufen).toMatchObject({ du: 'läufst', er: 'läuft', ihr: 'lauft' })
     expect(forms.stoßen).toMatchObject({ du: 'stößt', er: 'stößt', ihr: 'stoßt' })
-    expect(byId('verb-form-arbeiten-du').interaction).toMatchObject({ correctId: 'arbeitest' })
-    expect(byId('verb-form-laufen-er').interaction).toMatchObject({ correctId: 'läuft' })
+    expect(byId('verb-form-arbeiten-du').interaction).toMatchObject({ kind: 'input', correctAnswers: ['arbeitest'] })
+    expect(byId('verb-form-laufen-er').interaction).toMatchObject({ kind: 'input', correctAnswers: ['läuft'] })
   })
 })
 

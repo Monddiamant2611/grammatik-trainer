@@ -1,3 +1,4 @@
+import { withLongerPerfect } from './verb-contexts'
 import {
   gapSentencesExtra,
   participlePairsExtra,
@@ -81,7 +82,7 @@ export interface PerfectItem {
   difficulty: 1 | 2 | 3
 }
 
-export const perfectItems: readonly PerfectItem[] = [
+const perfectItemsBase: readonly PerfectItem[] = [
   { id: 'p01', sentence: 'Ich habe gelernt.', auxiliary: 'haben', auxiliaryForm: 'habe', participle: 'gelernt', difficulty: 1 },
   { id: 'p02', sentence: 'Du hast gespielt.', auxiliary: 'haben', auxiliaryForm: 'hast', participle: 'gespielt', difficulty: 1 },
   { id: 'p03', sentence: 'Er ist gekommen.', auxiliary: 'sein', auxiliaryForm: 'ist', participle: 'gekommen', difficulty: 2 },
@@ -94,3 +95,5 @@ export const perfectItems: readonly PerfectItem[] = [
   { id: 'p10', sentence: 'Paul hat das Fahrrad repariert.', auxiliary: 'haben', auxiliaryForm: 'hat', participle: 'repariert', difficulty: 2 },
   ...perfectItemsExtra,
 ]
+
+export const perfectItems: readonly PerfectItem[] = perfectItemsBase.map(withLongerPerfect)

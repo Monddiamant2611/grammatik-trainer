@@ -22,10 +22,12 @@ import {
   pluralProbes,
   properNames,
 } from '../data/nouns'
+import { nonNounFeedback, recognitionNegatives, NON_NOUN_LEXICON } from '../data/noun-recognition'
 import { commaSentences, confusedWords, sWords, spellingPairs, syllableItems } from '../data/spelling'
 import { tenseIds, tenseLabels, tensePools, recognitionSentences, timelineLabels, timelineOrder } from '../data/tenses'
 import { gapSentences, participlePairs, perfectItems, persons, preteriteForms, verbParadigms, type Person } from '../data/verbs'
 import { voiceErrors, voicePairs, voicePatternSentence, voiceTenseLabels, type VoiceTense } from '../data/voice'
+import { rngFromString, shuffle } from './random'
 import type { ChoiceOption, Difficulty, Task } from './types'
 
 /** Stufe 1 zeigt den Fachbegriff mit Brücke, ab Stufe 2 nur den Fachbegriff. */
@@ -52,6 +54,15 @@ function task(input: Task): Task {
   }
   if (input.target && (!input.stimulus || !input.stimulus.includes(input.target.surface))) {
     throw new Error(`Ziel fehlt im Satz: ${input.id}`)
+  }
+  if (input.interaction.kind === 'choose' && input.interaction.options.length >= 3) {
+    return {
+      ...input,
+      interaction: {
+        ...input.interaction,
+        options: shuffle(input.interaction.options, rngFromString(`${input.id}-options`)),
+      },
+    }
   }
   return input
 }
@@ -104,18 +115,24 @@ export function buildNounTasks(): Task[] {
         feedbackIncorrect: feedback,
       }))
     }
-    const judged = distinct([...item.nouns, ...item.traps])
+    const extraNegatives = recognitionNegatives(item.sentence, item.nouns, item.traps)
+    const judged = distinct([...item.nouns, ...item.traps, ...extraNegatives.map((entry) => entry.word)])
     for (const word of judged) {
       const isNoun = item.nouns.includes(word)
+      const wordClass = extraNegatives.find((entry) => entry.word === word)?.wordClass
+        ?? NON_NOUN_LEXICON[word.toLocaleLowerCase('de')]
       const because = isNoun
         ? `„${word}“ bezeichnet eine Person, ein Ding, einen Ort, ein Gefühl oder einen Namen. Deshalb ist es ein Substantiv.`
-        : `„${word}“ steht hier groß, weil es am Satzanfang steht. Großschreibung allein macht es nicht zum Substantiv.`
+        : wordClass
+          ? nonNounFeedback(word, wordClass, item.sentence)
+          : `„${word}“ steht hier groß, weil es am Satzanfang steht. Großschreibung allein macht es nicht zum Substantiv.`
+      const negative = !isNoun
       tasks.push(task({
         id: `noun-kind-${item.id}-${word}`,
         area: 'nouns',
         type: 'noun-kind',
         typeLabel: 'Substantiv (Nomen)',
-        difficulty: item.traps.includes(word) ? 3 : item.difficulty,
+        difficulty: item.traps.includes(word) || (negative && item.sentence.startsWith(word)) ? 3 : item.difficulty,
         tags: ['nomen', 'abgrenzung'],
         prompt: `Ist „${word}“ in diesem Satz ein Substantiv (Nomen)?`,
         stimulus: item.sentence,
@@ -354,12 +371,7 @@ export function buildCaseTasks(): Task[] {
         difficulty: 2,
         tags: ['artikel', 'wechsel'],
         prompt: `Setze „${from}“ in den Kasus ${caseLabels[caseId]}.`,
-        interaction: {
-          kind: 'choose',
-          layout: 'stack',
-          options: options(caseIds.map((id) => paradigm.forms[id].def)),
-          correctId: target,
-        },
+        interaction: { kind: 'input', correctAnswers: [target], placeholder: 'Form eingeben' },
         feedbackCorrect: `${from} heißt im ${caseLabels[caseId]} ${target}.`,
         feedbackIncorrect: `${from} heißt im ${caseLabels[caseId]} ${target}.`,
       }))
@@ -376,7 +388,7 @@ export function buildCaseTasks(): Task[] {
       difficulty: 2,
       tags: ['artikel', 'hund'],
       prompt: `Setze „der Hund“ in den Kasus ${caseLabels[caseId]}.`,
-      interaction: { kind: 'choose', layout: 'stack', options: options(caseIds.map((id) => hundParadigm[id])), correctId: hundParadigm[caseId] },
+      interaction: { kind: 'input', correctAnswers: [hundParadigm[caseId]], placeholder: 'Form eingeben' },
       feedbackCorrect: `der Hund heißt im ${caseLabels[caseId]} ${hundParadigm[caseId]}.`,
       feedbackIncorrect: `der Hund heißt im ${caseLabels[caseId]} ${hundParadigm[caseId]}.`,
     }))
@@ -501,7 +513,7 @@ export function buildAdjectiveTasks(): Task[] {
       difficulty: item.difficulty,
       tags: ['adjektiv', 'komparativ'],
       prompt: `Bilde den ${withBridge(item.difficulty, 'Komparativ', '1. Steigerungsstufe')} von „${item.positive}“.`,
-      interaction: { kind: 'choose', layout: 'stack', options: options(forms), correctId: item.comparative },
+      interaction: { kind: 'input', correctAnswers: [item.comparative], placeholder: 'Komparativ eingeben' },
       feedbackCorrect: `Der Komparativ von ${item.positive} lautet ${item.comparative}.`,
       feedbackIncorrect: `Der Komparativ von ${item.positive} lautet ${item.comparative}.`,
     }))
@@ -513,7 +525,7 @@ export function buildAdjectiveTasks(): Task[] {
       difficulty: item.difficulty,
       tags: ['adjektiv', 'superlativ'],
       prompt: `Bilde den ${withBridge(item.difficulty, 'Superlativ', 'höchste Steigerungsstufe')} von „${item.positive}“.`,
-      interaction: { kind: 'choose', layout: 'stack', options: options(forms), correctId: item.superlative },
+      interaction: { kind: 'input', correctAnswers: [item.superlative], placeholder: 'Superlativ eingeben' },
       feedbackCorrect: `Der Superlativ von ${item.positive} lautet ${item.superlative}.`,
       feedbackIncorrect: `Der Superlativ von ${item.positive} lautet ${item.superlative}.`,
     }))
@@ -607,10 +619,10 @@ export function buildAdjectiveTasks(): Task[] {
       difficulty: item.difficulty,
       tags: ['adjektiv', item.connector],
       prompt: item.difficulty === 1
-        ? 'Welche Vergleichspartikel passt: als oder wie? (als beim Unterschied, wie beim gleichen Maß)'
-        : 'Welche Vergleichspartikel passt: als oder wie?',
+        ? 'Ergänze das fehlende Vergleichswort: als oder wie? (als beim Unterschied, wie beim gleichen Maß)'
+        : 'Ergänze das fehlende Vergleichswort.',
       stimulus: gapped,
-      interaction: { kind: 'choose', layout: 'pair', options: options(['als', 'wie']), correctId: item.connector },
+      interaction: { kind: 'input', correctAnswers: [item.connector], placeholder: 'als oder wie' },
       feedbackCorrect: same
         ? 'Bei einem gleichen Vergleich steht wie: so … wie oder genauso … wie.'
         : 'Bei einem Unterschied steht als. Die Verbindung größer wie ist hier nicht richtig.',
@@ -621,6 +633,37 @@ export function buildAdjectiveTasks(): Task[] {
   }
 
   for (const error of adjectiveErrors) {
+    const missing = missingComparisonWord(error.faulty, error.correct)
+    if (missing) {
+      const gapped = error.correct.replace(new RegExp(`(?<![\\p{L}])${missing}(?![\\p{L}])`, 'u'), '___')
+      tasks.push(task({
+        id: `adj-fix-${error.id}`,
+        area: 'adjectives',
+        type: 'adj-fix',
+        typeLabel: 'Fehlendes Wort ergänzen',
+        difficulty: 3,
+        tags: ['adjektiv', 'fehler', 'lücke'],
+        prompt: 'Vervollständige den Satz.',
+        stimulus: gapped,
+        interaction: { kind: 'input', correctAnswers: [missing], placeholder: 'fehlendes Wort' },
+        feedbackCorrect: `${error.note} Richtig ist: ${error.correct}`,
+        feedbackIncorrect: `${error.note} Richtig ist: ${error.correct}`,
+      }))
+      tasks.push(task({
+        id: `adj-tap-${error.id}`,
+        area: 'adjectives',
+        type: 'adj-gap',
+        typeLabel: 'Fehlendes Wort ergänzen',
+        difficulty: 3,
+        tags: ['adjektiv', 'fehler', 'lücke'],
+        prompt: 'Ergänze das fehlende Vergleichswort.',
+        stimulus: gapped,
+        interaction: { kind: 'input', correctAnswers: [missing], placeholder: 'fehlendes Wort' },
+        feedbackCorrect: `${error.note} Richtig ist: ${error.correct}`,
+        feedbackIncorrect: `${error.note} Richtig ist: ${error.correct}`,
+      }))
+      continue
+    }
     const tokens = wordTokens(error.faulty)
     const errorIds = idsForWords(tokens, [error.error], error.id)
     tasks.push(task({
@@ -710,20 +753,61 @@ function personContext(infinitive: string, person: Person, form: string): string
   return `Mia und Paul ${form} gerne.`
 }
 
-function conjugationPrompt(infinitive: string, person: Person, difficulty: Difficulty): string {
+function conjugationPrompt(infinitive: string, person: Person, difficulty: Difficulty, tense: 'Präsens' | 'Präteritum' = 'Präsens'): string {
+  const label = personLabels[person]
   if (difficulty === 1) {
-    const cue = person === 'sie' ? 'sie (Plural)' : person
-    return `Konjugiere „${infinitive}“ für „${cue}“.`
+    const cue = person === 'sie' ? 'sie, Plural' : person
+    return `Bilde die ${label} (${cue}) von „${infinitive}“ im ${tense}.`
   }
-  if (difficulty === 2) return `Konjugiere „${infinitive}“ in der ${personLabels[person]}.`
-  return `Bilde die ${personLabels[person]} von „${infinitive}“ im Präsens.`
+  return `Bilde die ${label} von „${infinitive}“ im ${tense}.`
+}
+
+function missingComparisonWord(faulty: string, correct: string): string | null {
+  const faultyWords: string[] = faulty.match(/[\p{L}]+/gu) ?? []
+  const correctWords: string[] = correct.match(/[\p{L}]+/gu) ?? []
+  const added = correctWords.filter((word) => !faultyWords.includes(word))
+  if (added.length !== 1) return null
+  const missing = added[0]
+  if (!missing) return null
+  if (faultyWords.some((word) => !correctWords.includes(word))) return null
+  return missing
+}
+
+const GAP_PERSON: Record<string, Person> = {
+  Ich: 'ich',
+  Du: 'du',
+  Er: 'er',
+  Wir: 'wir',
+  Ihr: 'ihr',
+  Mia: 'er',
+  Ben: 'er',
+  Hannah: 'er',
+  Tim: 'er',
+  Lukas: 'er',
+  Felix: 'er',
+  Jonas: 'er',
+  Paul: 'er',
+  Eva: 'er',
+  Lea: 'er',
+  Papa: 'er',
+  'Mein Bruder': 'er',
+  'Die Sonne': 'er',
+  'Die Katze': 'er',
+  'Mia und Paul': 'sie',
+  'Die Kinder': 'sie',
+  'Die Vögel': 'sie',
+}
+
+function gapPerson(before: string): Person {
+  const person = GAP_PERSON[before]
+  if (!person) throw new Error(`Person für Lückensatz fehlt: ${before}`)
+  return person
 }
 
 export function buildVerbTasks(): Task[] {
   const tasks: Task[] = []
   const personOptions = options(persons.map((person) => personLabels[person]))
   for (const verb of verbParadigms) {
-    const distinctForms = distinct(persons.map((person) => verb.forms[person]))
     for (const person of persons) {
       const form = verb.forms[person]
       const owners = uniquePersons(verb.forms, form)
@@ -759,7 +843,7 @@ export function buildVerbTasks(): Task[] {
         tags: ['verb', 'präsens'],
         prompt: conjugationPrompt(verb.infinitive, person, verb.difficulty),
         stimulus: verb.infinitive,
-        interaction: { kind: 'choose', layout: 'stack', options: options(distinctForms), correctId: form },
+        interaction: { kind: 'input', correctAnswers: [form], placeholder: 'Verbform eingeben' },
         feedbackCorrect: `${personLabels[person]}: ${form}. Das ist die Präsensform von ${verb.infinitive}.${personNote}`,
         feedbackIncorrect: `${personLabels[person]}: ${form}. Das ist die Präsensform von ${verb.infinitive}.${personNote}`,
       }))
@@ -769,8 +853,6 @@ export function buildVerbTasks(): Task[] {
   for (const gap of gapSentences) {
     const verb = verbParadigms.find((item) => item.infinitive === gap.infinitive)
     if (!verb) {
-      const bank = distinct(gapSentences.map((item) => item.infinitive))
-      const distractors = bank.filter((item) => item !== gap.infinitive).slice(0, 3)
       tasks.push(task({
         id: `verb-lemma-${gap.id}`,
         area: 'verbs',
@@ -780,12 +862,13 @@ export function buildVerbTasks(): Task[] {
         tags: ['verb', 'grundform'],
         prompt: `Wie lautet der Infinitiv von „${gap.solution}“?`,
         stimulus: `${gap.before} ${gap.solution} ${gap.after}`,
-        interaction: { kind: 'choose', layout: 'stack', options: options([gap.infinitive, ...distractors]), correctId: gap.infinitive },
+        interaction: { kind: 'input', correctAnswers: [gap.infinitive], placeholder: 'Infinitiv eingeben' },
         feedbackCorrect: `${gap.solution} gehört zur Grundform ${gap.infinitive}.`,
         feedbackIncorrect: `${gap.solution} gehört zur Grundform ${gap.infinitive}.`,
       }))
       continue
     }
+    const person = gapPerson(gap.before)
     tasks.push(task({
       id: `verb-gap-${gap.id}`,
       area: 'verbs',
@@ -793,39 +876,31 @@ export function buildVerbTasks(): Task[] {
       typeLabel: 'Verbform einsetzen',
       difficulty: gap.difficulty,
       tags: ['verb', 'lücke'],
-      prompt: `Konjugiere „${gap.infinitive}“ in die passende Personalform.`,
+      prompt: conjugationPrompt(gap.infinitive, person, gap.difficulty),
       stimulus: `${gap.before} ___ ${gap.after} (${gap.infinitive})`,
-      interaction: {
-        kind: 'choose',
-        layout: 'stack',
-        options: options(distinct(persons.map((person) => verb.forms[person]))),
-        correctId: gap.solution,
-      },
+      interaction: { kind: 'input', correctAnswers: [gap.solution], placeholder: 'Verbform eingeben' },
       feedbackCorrect: `Richtig ist: ${gap.before} ${gap.solution} ${gap.after}`,
       feedbackIncorrect: `Das Verb ${gap.infinitive} steht hier als ${gap.solution}: ${gap.before} ${gap.solution} ${gap.after}`,
     }))
   }
 
-  const preteriteOptions = options(preteriteForms.map((item) => item.form))
   for (const item of preteriteForms) {
+    const difficulty = item.infinitive === 'machen' ? 2 : 3
     tasks.push(task({
       id: `verb-past-${item.infinitive}`,
       area: 'verbs',
       type: 'verb-preterite',
       typeLabel: 'Präteritum bilden',
-      difficulty: item.infinitive === 'machen' ? 2 : 3,
+      difficulty,
       tags: ['verb', 'präteritum'],
-      prompt: `Wie lautet das Präteritum von „${item.infinitive}“?`,
-      interaction: { kind: 'choose', layout: 'stack', options: preteriteOptions, correctId: item.form },
-      feedbackCorrect: `Das Präteritum von ${item.infinitive} lautet ${item.form}.`,
-      feedbackIncorrect: `Das Präteritum von ${item.infinitive} lautet ${item.form}.`,
+      prompt: conjugationPrompt(item.infinitive, 'er', difficulty, 'Präteritum'),
+      interaction: { kind: 'input', correctAnswers: [item.form], placeholder: 'Präteritum eingeben' },
+      feedbackCorrect: `Die 3. Person Singular von ${item.infinitive} lautet im Präteritum ${item.form}.`,
+      feedbackIncorrect: `Die 3. Person Singular von ${item.infinitive} lautet im Präteritum ${item.form}.`,
     }))
   }
 
   for (const item of participlePairs) {
-    const bank = participlePairs.map((entry) => entry.participle)
-    const start = participlePairs.findIndex((entry) => entry.infinitive === item.infinitive)
-    const choices = [0, 1, 2, 3].map((offset) => bank[(start + offset) % bank.length] ?? item.participle)
     tasks.push(task({
       id: `verb-part-${item.infinitive}`,
       area: 'verbs',
@@ -834,7 +909,7 @@ export function buildVerbTasks(): Task[] {
       difficulty: ['gehen', 'nehmen', 'sehen', 'studieren', 'probieren'].includes(item.infinitive) ? 3 : 2,
       tags: ['verb', 'partizip'],
       prompt: `Wie lautet das Partizip II von „${item.infinitive}“?`,
-      interaction: { kind: 'choose', layout: 'stack', options: options(choices), correctId: item.participle },
+      interaction: { kind: 'input', correctAnswers: [item.participle], placeholder: 'Partizip II eingeben' },
       feedbackCorrect: `${item.infinitive} bildet das Partizip II ${item.participle}.`,
       feedbackIncorrect: `${item.infinitive} bildet das Partizip II ${item.participle}.`,
     }))

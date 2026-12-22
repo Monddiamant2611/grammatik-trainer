@@ -1,4 +1,5 @@
 import type { AreaId } from '../domain/areas'
+import { adjectives } from '../data/adjectives'
 import { persons, verbParadigms, type Person } from '../data/verbs'
 import { allTasks } from '../engine/generate'
 import type { Task } from '../engine/types'
@@ -16,6 +17,13 @@ export const FLAG_NAMES = [
   'MISSING_CONTEXT',
   'MISSING_TARGET_MARK',
   'AMBIGUOUS_SIE',
+  'NOUN_RECOGNITION_ONE_SIDED',
+  'NON_GRADABLE_ADJECTIVE',
+  'COMPARATION_DEGREE_IMBALANCE',
+  'MISSING_PERSON_NUMBER',
+  'PRODUCTIVE_FORM_AS_CHOICE',
+  'MISSING_TOKEN_MARKED_AS_ERROR',
+  'TOO_SHORT_VERB_CONTEXT',
 ] as const
 
 export type FlagName = (typeof FLAG_NAMES)[number]
@@ -28,6 +36,18 @@ export interface ContentFlag {
 
 const PRONOUNS = new Set(['ich', 'du', 'er', 'wir', 'ihr', 'sie'])
 const PERSON_LABEL = /^\d\. Person (Singular|Plural)$/
+const PERSON_NUMBER = /\d\. Person (Singular|Plural)/
+const NON_GRADABLE = new Set(['falsch', 'einzig', 'perfekt', 'maximal', 'minimal', 'optimal', 'tot', 'schwanger', 'echt', 'gerade', 'rund'])
+const PRODUCTIVE_FORM_TYPES = new Set([
+  'verb-form',
+  'verb-gap',
+  'verb-lemma',
+  'verb-preterite',
+  'verb-participle',
+  'adj-comparative',
+  'adj-superlative',
+])
+const FINITE_FORMATION_TYPES = new Set(['verb-form', 'verb-gap', 'verb-preterite'])
 
 export function contentFlags(tasks: readonly Task[] = allTasks()): ContentFlag[] {
   const flags: ContentFlag[] = []
@@ -71,6 +91,17 @@ export function contentFlags(tasks: readonly Task[] = allTasks()): ContentFlag[]
       ...(task.interaction.kind === 'choose' ? task.interaction.options.map((option) => option.text) : []),
     ]
     if (ambiguousSie(texts.join(' '))) add('AMBIGUOUS_SIE')
+    if (FINITE_FORMATION_TYPES.has(task.type) && !PERSON_NUMBER.test(task.prompt)) add('MISSING_PERSON_NUMBER')
+    if (PRODUCTIVE_FORM_TYPES.has(task.type) && task.interaction.kind === 'choose') add('PRODUCTIVE_FORM_AS_CHOICE')
+    if (isNonGradableComparison(task)) add('NON_GRADABLE_ADJECTIVE')
+    if (missingTokenMarkedAsError(task)) add('MISSING_TOKEN_MARKED_AS_ERROR')
+    if (tooShortVerbContext(task)) add('TOO_SHORT_VERB_CONTEXT')
+  }
+  if (nounRecognitionOneSided(tasks)) {
+    flags.push({ flag: 'NOUN_RECOGNITION_ONE_SIDED', id: 'noun-kind-pool', area: 'nouns' })
+  }
+  if (comparationDegreeImbalance(tasks)) {
+    flags.push({ flag: 'COMPARATION_DEGREE_IMBALANCE', id: 'adj-degree-pool', area: 'adjectives' })
   }
   for (const module of modules) {
     for (const step of module.steps) {
@@ -112,6 +143,57 @@ export function ambiguousSie(text: string): boolean {
   if (polite.length === 0) return false
   if (/Höflichkeitsform|Anrede/u.test(cleaned)) return false
   return /für\s+[„"]Sie[“"]|Konjugiere/u.test(cleaned)
+}
+
+function nounRecognitionOneSided(tasks: readonly Task[]): boolean {
+  const items = tasks.filter((task) => task.type === 'noun-kind' && task.prompt.startsWith('Ist „') && task.interaction.kind === 'choose')
+  if (items.length === 0) return true
+  const negative = items.filter((task) => task.interaction.kind === 'choose' && task.interaction.correctId === 'kein Nomen').length
+  const share = negative / items.length
+  return share < 0.4 || share > 0.6
+}
+
+function comparationDegreeImbalance(tasks: readonly Task[]): boolean {
+  const items = tasks.filter((task) => task.type === 'adj-degree' && task.interaction.kind === 'choose')
+  if (items.length === 0) return true
+  const counts = { Positiv: 0, Komparativ: 0, Superlativ: 0 }
+  for (const task of items) {
+    if (task.interaction.kind !== 'choose') continue
+    if (task.interaction.correctId in counts) counts[task.interaction.correctId as keyof typeof counts] += 1
+  }
+  return Object.values(counts).some((count) => {
+    const share = count / items.length
+    return share < 0.25 || share > 0.45
+  })
+}
+
+function isNonGradableComparison(task: Task): boolean {
+  if (task.type !== 'adj-degree' && task.type !== 'adj-comparative' && task.type !== 'adj-superlative') return false
+  const quoted = task.prompt.match(/„([^“]+)“/)?.[1]
+  const forms = [quoted, task.stimulus].filter((value): value is string => Boolean(value))
+  return adjectives.some((item) => NON_GRADABLE.has(item.positive) && forms.some((form) => (
+    form === item.positive || form === item.comparative || form === item.superlative
+  )))
+}
+
+function missingTokenMarkedAsError(task: Task): boolean {
+  if (task.interaction.kind !== 'mark' || task.typeLabel !== 'Fehlerstelle antippen' || !task.stimulus) return false
+  const correct = task.feedbackCorrect.match(/Richtig ist: (.+)$/)?.[1]
+  if (!correct) return false
+  const marked = task.interaction.correctIds
+    .map((id) => task.interaction.kind === 'mark' ? task.interaction.tokens.find((token) => token.id === id)?.text : undefined)
+    .filter((word): word is string => Boolean(word))
+  const faultyWords: string[] = task.stimulus.match(/[\p{L}]+/gu) ?? []
+  const correctWords: string[] = correct.match(/[\p{L}]+/gu) ?? []
+  const added = correctWords.filter((word) => !faultyWords.includes(word))
+  return added.length > 0 && marked.every((word) => correctWords.includes(word))
+}
+
+function tooShortVerbContext(task: Task): boolean {
+  if (task.type !== 'verb-perfect' && task.type !== 'tense-parts') return false
+  if (!task.stimulus) return true
+  const words = task.stimulus.replace(/[„“"!?.,:;]/g, '').split(/\s+/).filter(Boolean)
+  return words.length < 6
 }
 
 function clearSieContext(text: string): boolean {
