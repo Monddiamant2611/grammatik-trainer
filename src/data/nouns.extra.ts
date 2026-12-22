@@ -1250,6 +1250,7 @@ export const pluralProbesExtra = [
   {
     singular: 'Wort',
     plural: 'Wörter',
+    alternates: ['Worte'],
   },
 ] as const
 

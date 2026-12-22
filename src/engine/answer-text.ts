@@ -26,6 +26,7 @@ export function describeAnswer(task: Task, answer: Answer): string {
     return interaction.words.map((word, index) => (answer.slots.includes(index) ? `${word},` : word)).join(' ')
   }
   if (interaction.kind === 'bool' && answer.kind === 'bool') return answer.value ? 'Stimmt' : 'Stimmt nicht'
+  if (interaction.kind === 'input' && answer.kind === 'input') return answer.value.trim() || 'keine Eingabe'
   return '—'
 }
 

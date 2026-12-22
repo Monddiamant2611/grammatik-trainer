@@ -20,7 +20,46 @@ export function isComplete(task: Task, answer: Answer | null): boolean {
   if (interaction.kind === 'toggle') return answer.kind === 'toggle'
   if (interaction.kind === 'commas') return answer.kind === 'commas'
   if (interaction.kind === 'bool') return answer.kind === 'bool'
+  if (interaction.kind === 'input') return answer.kind === 'input' && normalizeInput(answer.value).length > 0
   return false
+}
+
+export function normalizeInput(value: string): string {
+  return value.normalize('NFC').trim().replace(/\s+/g, ' ')
+}
+
+function comparableInput(value: string, optionalEndPunctuation: boolean | undefined): string {
+  const typed = normalizeInput(value)
+  return optionalEndPunctuation ? typed.replace(/[.!?]$/u, '') : typed
+}
+
+export function inputMatches(task: Task, value: string): boolean {
+  const interaction = task.interaction
+  if (interaction.kind !== 'input') return false
+  const typed = comparableInput(value, interaction.optionalEndPunctuation)
+  return interaction.correctAnswers.some((answer) => {
+    const expected = comparableInput(answer, interaction.optionalEndPunctuation)
+    return interaction.ignoreCase
+      ? typed.toLocaleLowerCase('de') === expected.toLocaleLowerCase('de')
+      : typed === expected
+  })
+}
+
+export function capitalizationOnlyMiss(task: Task, value: string): string | null {
+  const interaction = task.interaction
+  if (interaction.kind !== 'input' || !interaction.ignoreCase) return null
+  const typed = comparableInput(value, interaction.optionalEndPunctuation)
+  const exact = interaction.correctAnswers.some((answer) => comparableInput(answer, interaction.optionalEndPunctuation) === typed)
+  if (exact) return null
+  return interaction.correctAnswers.find((answer) => comparableInput(answer, interaction.optionalEndPunctuation).toLocaleLowerCase('de') === typed.toLocaleLowerCase('de')) ?? null
+}
+
+export function trainingFeedback(task: Task, answer: Answer, correct: boolean): string {
+  if (correct && answer.kind === 'input') {
+    const canonical = capitalizationOnlyMiss(task, answer.value)
+    if (canonical) return `Die Pluralform stimmt. Denk an die Großschreibung: ${canonical}.`
+  }
+  return correct ? task.feedbackCorrect : task.feedbackIncorrect
 }
 
 export function isCorrect(task: Task, answer: Answer): boolean {
@@ -49,6 +88,9 @@ export function isCorrect(task: Task, answer: Answer): boolean {
   if (interaction.kind === 'bool') {
     return answer.kind === 'bool' && answer.value === interaction.correct
   }
+  if (interaction.kind === 'input') {
+    return answer.kind === 'input' && inputMatches(task, answer.value)
+  }
   return false
 }
 
@@ -60,6 +102,7 @@ export function initialAnswer(task: Task): Answer | null {
     }
   }
   if (task.interaction.kind === 'commas') return { kind: 'commas', slots: [] }
+  if (task.interaction.kind === 'input') return { kind: 'input', value: '' }
   return null
 }
 
@@ -76,6 +119,7 @@ export function correctAnswer(task: Task): Answer {
     }
   }
   if (interaction.kind === 'commas') return { kind: 'commas', slots: [...interaction.correctSlots] }
+  if (interaction.kind === 'input') return { kind: 'input', value: interaction.correctAnswers[0] ?? '' }
   return { kind: 'bool', value: interaction.correct }
 }
 
@@ -118,5 +162,6 @@ export function wrongAnswer(task: Task): Answer | null {
     if (interaction.correctSlots.length === 0) return { kind: 'commas', slots: [0] }
     return { kind: 'commas', slots: [] }
   }
+  if (interaction.kind === 'input') return { kind: 'input', value: '—' }
   return { kind: 'bool', value: !interaction.correct }
 }

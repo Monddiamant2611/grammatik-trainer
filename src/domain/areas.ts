@@ -66,8 +66,8 @@ export const AREAS: readonly AreaDefinition[] = [
   {
     id: 'capitalization',
     order: 7,
-    title: 'Groß- & Kleinschreibung',
-    description: 'Substantive (Nomen), Satzanfang und Eigennamen unterscheiden.',
+    title: 'Groß- und Kleinschreibung',
+    description: 'Groß- und Kleinschreibung an Nomen, Satzanfang, Signalwörtern und Nominalisierungen unterscheiden.',
     accent: 'sage',
   },
   {
@@ -78,6 +78,10 @@ export const AREAS: readonly AreaDefinition[] = [
     accent: 'sky',
   },
 ]
+
+export function eyebrowClassName(text: string): string {
+  return /[ßẞ]/u.test(text) ? 'eyebrow eyebrow-keep-case' : 'eyebrow'
+}
 
 export function areaById(id: AreaId): AreaDefinition {
   const area = AREAS.find((item) => item.id === id)

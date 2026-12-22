@@ -1,4 +1,5 @@
 import { recognitionSentencesExtra, tensePoolsExtra } from './tenses.extra'
+import { withLongerTensePool } from './verb-contexts'
 
 export const tenseIds = ['praesens', 'praeteritum', 'perfekt', 'plusquam', 'futur1', 'futur2'] as const
 export type TenseId = (typeof tenseIds)[number]
@@ -84,7 +85,7 @@ export const tensePools: readonly TensePool[] = [
     futur2: { tense: 'futur2', sentence: 'Der Bus wird pünktlich gekommen sein.', parts: ['wird', 'gekommen', 'sein'] },
   }),
   ...tensePoolsExtra,
-]
+].map(withLongerTensePool)
 
 export interface RecognitionSentence {
   id: string

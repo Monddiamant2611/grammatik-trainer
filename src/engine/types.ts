@@ -42,6 +42,7 @@ export type Interaction =
   | { kind: 'toggle'; tokens: ToggleToken[] }
   | { kind: 'commas'; words: string[]; correctSlots: number[] }
   | { kind: 'bool'; correct: boolean }
+  | { kind: 'input'; correctAnswers: string[]; ignoreCase?: boolean; placeholder?: string; optionalEndPunctuation?: boolean }
 
 export interface Task {
   id: string
@@ -67,6 +68,7 @@ export type Answer =
   | { kind: 'toggle'; values: Record<string, string> }
   | { kind: 'commas'; slots: number[] }
   | { kind: 'bool'; value: boolean }
+  | { kind: 'input'; value: string }
 
 export function sameSet(left: readonly string[], right: readonly string[]): boolean {
   if (left.length !== right.length) return false

@@ -81,6 +81,12 @@ function visibleTask(area: TrainingArea): Task {
 async function answerTask(user: ReturnType<typeof userEvent.setup>, task: Task) {
   const answer = correctAnswer(task)
   const interaction = task.interaction
+  if (interaction.kind === 'input' && answer.kind === 'input') {
+    const field = screen.getByRole('textbox', { name: 'Antwort eingeben' })
+    await user.clear(field)
+    await user.type(field, answer.value)
+    return
+  }
   if (interaction.kind === 'choose' && answer.kind === 'choice') {
     const option = interaction.options.find((item) => item.id === answer.id)
     await clickButton(user, option?.text ?? answer.id)
@@ -139,6 +145,12 @@ async function answerTask(user: ReturnType<typeof userEvent.setup>, task: Task) 
 
 async function solveFoundation(user: ReturnType<typeof userEvent.setup>, step: FoundationStep) {
   const attempt = step.try
+  if (attempt.kind === 'input') {
+    const field = screen.getByRole('textbox', { name: 'Antwort eingeben' })
+    await user.type(field, attempt.correctAnswers[0] ?? '')
+    await clickButton(user, 'Prüfen')
+    return
+  }
   if (attempt.kind === 'choice') {
     const option = attempt.options.find((item) => item.id === attempt.answerId)
     await clickButton(user, option?.text ?? '')

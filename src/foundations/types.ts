@@ -17,6 +17,7 @@ export interface FoundationQuestion {
 
 export type FoundationTry =
   | { kind: 'choice'; prompt: string; options: FoundationChoice[]; answerId: string; hint?: string }
+  | { kind: 'input'; prompt: string; correctAnswers: string[]; hint?: string; settle: string }
   | { kind: 'series'; questions: FoundationQuestion[] }
   | { kind: 'classify'; prompt: string; items: FoundationChoice[]; buckets: FoundationChoice[]; solution: Record<string, string>; hint?: string }
   | { kind: 'compare'; prompt: string; left: string; right: string; answer: 'left' | 'right'; hint?: string }

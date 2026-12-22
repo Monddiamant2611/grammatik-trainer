@@ -68,6 +68,13 @@ function visibleNounTask(): Task {
 async function drive(user: ReturnType<typeof userEvent.setup>, task: Task, answer: Answer) {
   const interaction = task.interaction
   const card = document.querySelector('.exercise-card') ?? document
+  if (interaction.kind === 'input' && answer.kind === 'input') {
+    const field = card.querySelector('input.answer-input')
+    if (!(field instanceof HTMLInputElement)) throw new Error('Eingabefeld fehlt')
+    await user.clear(field)
+    await user.type(field, answer.value)
+    return
+  }
   if (interaction.kind === 'choose' && answer.kind === 'choice') {
     const option = interaction.options.find((item) => item.id === answer.id)
     await clickEnabled(user, option?.text ?? answer.id, card)
@@ -156,7 +163,7 @@ describe('Prüfungsmodus', () => {
       expect(screen.queryByText('Das stimmt.')).toBeNull()
       expect(document.querySelector('.feedback-banner')).toBeNull()
       expect(screen.queryByRole('button', { name: 'Antwort bestätigen' })).toBeNull()
-      expect(document.querySelector('.exercise-card button[disabled]')).toBeTruthy()
+      expect(document.querySelector('.exercise-card button[disabled], .exercise-card input[disabled]')).toBeTruthy()
       await user.click(screen.getByRole('button', { name: 'Nächste Aufgabe' }))
     }
 

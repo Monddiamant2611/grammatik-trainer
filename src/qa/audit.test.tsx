@@ -25,9 +25,9 @@ describe('fachlicher Audit', () => {
   it('zeigt die Umlautlösung nicht schon im Stimulus', () => {
     const task = byId('adj-umlaut-a61')
     expect(task.prompt).toMatch(/Komparativform/)
-    expect(task.stimulus ?? '').not.toContain('gerader')
+    expect(task.stimulus ?? '').not.toContain('lustiger')
     expect(task.stimulus ?? '').not.toContain('→')
-    expect(task.interaction).toMatchObject({ kind: 'choose', correctId: 'gerader' })
+    expect(task.interaction).toMatchObject({ kind: 'choose', correctId: 'lustiger' })
   })
 
   it('verwendet ab der mittleren Stufe die Fachbezeichnung der Person', () => {
@@ -44,13 +44,13 @@ describe('fachlicher Audit', () => {
     const task = byId('verb-person-lesen-ich')
     expect(task.interaction).toMatchObject({ kind: 'choose', correctId: '1. Person Singular' })
     if (task.interaction.kind === 'choose') {
-      expect(task.interaction.options.map((option) => option.text)).toEqual([
-        '1. Person Singular',
-        '2. Person Singular',
-        '3. Person Singular',
+      expect(task.interaction.options.map((option) => option.text).sort()).toEqual([
         '1. Person Plural',
+        '1. Person Singular',
         '2. Person Plural',
+        '2. Person Singular',
         '3. Person Plural',
+        '3. Person Singular',
       ])
     }
     expect(task.target?.surface).toBe('lese')
@@ -73,6 +73,21 @@ describe('fachlicher Audit', () => {
       BOOLEAN_LOW_VALUE: 0,
       MISSING_CONTEXT: 0,
       MISSING_TARGET_MARK: 0,
+      AMBIGUOUS_SIE: 0,
+      NOUN_RECOGNITION_ONE_SIDED: 0,
+      NON_GRADABLE_ADJECTIVE: 0,
+      COMPARATION_DEGREE_IMBALANCE: 0,
+      MISSING_PERSON_NUMBER: 0,
+      PRODUCTIVE_FORM_AS_CHOICE: 0,
+      MISSING_TOKEN_MARKED_AS_ERROR: 0,
+      TOO_SHORT_VERB_CONTEXT: 0,
+      PASSIVE_TENSE_IMBALANCE: 0,
+      TRIVIAL_ORDER_TASK: 0,
+      TRANSFORMATION_AS_GUESSING: 0,
+      CAPITALIZATION_ONE_SIDED: 0,
+      CAPITALIZATION_TOO_EASY: 0,
+      UNPRODUCTIVE_CAPITALIZATION_TASK: 0,
+      GROSS_SPELLING_UI: 0,
     })
   })
 })
